@@ -10,6 +10,7 @@
 
 #if defined(EA_PLATFORM_UNIX) || EA_POSIX_THREADS_AVAILABLE
 	#include <errno.h>
+	#include <stdio.h>
 	#include <string.h>
 	#ifdef EA_PLATFORM_WINDOWS
 	  EA_DISABLE_ALL_VC_WARNINGS()
@@ -180,12 +181,14 @@
 
 	int EA::Thread::Mutex::Unlock()
 	{
-		EAT_ASSERT(mMutexData.mThreadId == EA::Thread::GetThreadId());
+		if (mMutexData.mThreadId != EA::Thread::GetThreadId() || mMutexData.mnLockCount <= 0)
+				fprintf(stderr, "[EAThread::Mutex] owner=%llu current=%llu count=%d mutex=%p\n", (unsigned long long)mMutexData.mThreadId, (unsigned long long)EA::Thread::GetThreadId(), mMutexData.mnLockCount, (void*)this);
+			EAT_ASSERT(mMutexData.mThreadId == EA::Thread::GetThreadId());
 		EAT_ASSERT(mMutexData.mnLockCount > 0);
 
 		const int nReturnValue(--mMutexData.mnLockCount); // This is safe to do because we have the lock.
 
-		if(pthread_mutex_unlock(&mMutexData.mMutex) != 0)
+		if(nReturnValue == 0 && pthread_mutex_unlock(&mMutexData.mMutex) != 0)
 		{
 			EAT_ASSERT(false);
 			return nReturnValue + 1;
